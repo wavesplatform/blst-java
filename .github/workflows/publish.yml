@@ -3,6 +3,10 @@ name: Publish artifacts to Maven Central
 on:
   workflow_dispatch:
     inputs:
+      ref:
+        description: 'blst branch, tag, or commit (blank for latest default branch)'
+        required: false
+        type: string
       version:
         description: blst version
         default: 0.3.15
@@ -17,37 +21,34 @@ jobs:
       target-path: ${{ matrix.platform }}-${{ matrix.arch }}
     strategy:
       matrix:
-        platform: [linux, win32, darwin]
-        arch: [x86, x86-64, aarch64]
-        exclude:
-          - platform: darwin
-            arch: x86
-          - platform: win32
-            arch: aarch64
-          - platform: win32
-            arch: x86
         include:
           - platform: darwin
+            arch: aarch64
             os: macos-15
             brew-packages: swig
             cmd: ./run.me
           - platform: darwin
             arch: x86-64
-            # https://github.com/openjdk/jdk/commit/5b1baa3d10d9ef3f07f133ece8a5f1d40311c74d#diff-6078ab1e47c6bb312b7f41e7539b4849189260c38f9b359c205a5aa0f633533dR278
-            cmd: CC='cc -target x86_64-apple-darwin20.1.0' CXX='c++ -std=c++11 -target x86_64-apple-darwin20.1.0' ./build.sh && mv supranational/blst/Mac/{aarch64,x86_64}
+            os: macos-15-intel
+            brew-packages: swig
+            cmd: ./run.me
           - platform: linux
+            arch: x86-64
             os: ubuntu-24.04
-            extra-packages: gcc-9 g++-9
-            cmd: CC=gcc-9 CXX=g++-9 ./build.sh -D__BLST_PORTABLE__
+            extra-packages: swig gcc-9 g++-9
+            cmd: CC=gcc-9 CXX=g++-9 ./run.me -D__BLST_PORTABLE__
           - platform: linux
             arch: aarch64
-            extra-packages: gcc-9-aarch64-linux-gnu g++-9-aarch64-linux-gnu
-            cmd: CC=aarch64-linux-gnu-gcc-9 CXX=aarch64-linux-gnu-g++-9 ./build.sh -D__BLST_PORTABLE__ && mv supranational/blst/Linux/{amd64,aarch64}
+            os: ubuntu-24.04-arm
+            extra-packages: swig gcc-9 g++-9
+            cmd: CC=gcc-9 CXX=g++-9 ./run.me -D__BLST_PORTABLE__
           - platform: linux
             arch: x86
-            extra-packages: gcc-9-multilib g++-9-multilib
+            os: ubuntu-24.04
+            extra-packages: swig gcc-9-multilib g++-9-multilib
             cmd: CC='gcc-9 -m32' CXX='g++-9 -m32' ./build.sh -D__BLST_PORTABLE__ && mv supranational/blst/Linux/{amd64,x86}
           - platform: win32
+            arch: x86-64
             os: windows-2022
             cmd: |
               cmd /c ..\..\build.bat
@@ -60,10 +61,10 @@ jobs:
         run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> $GITHUB_ENV
       - if: matrix.brew-packages != ''
         run: brew install ${{ matrix.brew-packages }}
-      - run: swig -version
       - uses: actions/checkout@v6
         with:
           repository: supranational/blst
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
@@ -72,7 +73,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ${{ matrix.extra-packages }}
-      - if: matrix.os == 'windows-2022'
+      - run: swig -version
+      - if: matrix.platform == 'win32'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
       - name: Build native image
         run: |
