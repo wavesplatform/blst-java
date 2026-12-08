@@ -1,5 +1,5 @@
 name: Publish artifacts to Maven Central
-run-name: Publish version ${{ inputs.version }}${{ inputs.suffix }} from ${{ inputs.ref || 'default branch' }}
+run-name: Publish version ${{ inputs.version }}${{ inputs.suffix }}${{ inputs.publication != 'release' && '-SNAPSHOT' || '' }} from ${{ inputs.ref || 'default branch' }}
 
 on:
   workflow_dispatch:
@@ -12,8 +12,18 @@ on:
         description: blst version
         default: 0.3.15
       suffix:
-        description: version suffix
-        default: -SNAPSHOT
+        description: 'Optional version suffix, e.g. -1 (SNAPSHOT is added by publication type)'
+        required: false
+        type: string
+        default: ''
+      publication:
+        description: 'Publication type (select release explicitly to publish a release version)'
+        required: true
+        type: choice
+        default: snapshot
+        options:
+          - snapshot
+          - release
 
 jobs:
   build-native:
@@ -122,6 +132,7 @@ jobs:
           path: artifacts/
       - name: Assemble, sign and deploy artifacts
         env:
+          PUBLISH_VERSION: ${{ inputs.version }}${{ inputs.suffix }}${{ inputs.publication != 'release' && '-SNAPSHOT' || '' }}
           CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.OSSRH_GPG_KEY_ASCII || secrets.OSSRH_GPG_KEY }}
@@ -130,5 +141,5 @@ jobs:
           mkdir -p src/main/{resources,java}/supranational/blst
           mv artifacts/*.java src/main/java/supranational/blst
           mv artifacts/* src/main/resources/supranational/blst/
-          mvn versions:set -DnewVersion=${{ inputs.version }}${{ inputs.suffix }} -DgenerateBackupPoms=false
+          mvn versions:set -DnewVersion="$PUBLISH_VERSION" -DgenerateBackupPoms=false
           mvn -B deploy
