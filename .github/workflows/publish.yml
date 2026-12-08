@@ -1,4 +1,5 @@
 name: Publish artifacts to Maven Central
+run-name: Publish version ${{ inputs.version }}${{ inputs.suffix }} from ${{ inputs.ref || 'default branch' }}
 
 on:
   workflow_dispatch:
