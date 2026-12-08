@@ -28,7 +28,7 @@ jobs:
             arch: x86
         include:
           - platform: darwin
-            os: macos-14
+            os: macos-15
             brew-packages: swig
             cmd: ./run.me
           - platform: darwin
